@@ -1,9 +1,37 @@
 # Audit logging
 
-DataBreach360 records business and security activity in two complementary streams:
+DataBreach360 records business and security activity in three complementary stores:
 
-- `Audit_Logs` records application actions against business resources. The current writers include incident creation, detail updates, status transitions, incident-task creation/updates/comments, evidence uploads, and evidence hash verification outcomes.
-- Authentication events are recorded separately by `AuthenticationAuditService`, including successful and failed login attempts. User sessions are tracked in `User_Sessions`.
+- `Audit_Logs` records application actions against business resources. Current writers include incident creation, detail updates, status transitions, incident-task creation/updates/comments, evidence uploads, and evidence hash verification outcomes.
+- Authentication events are recorded separately by `AuthenticationAuditService`, including successful and failed login attempts.
+- `User_Sessions` tracks issued sessions and their revocation state. Session lifecycle records are not a substitute for the general business audit stream.
+
+## Read API
+
+The general audit log is available through:
+
+`GET /api/v1/admin/security/audit-logs`
+
+Access is restricted to authenticated principals with the `AUDIT_LOGS_READ` authority.
+
+| Query parameter | Default | Validation |
+| --- | ---: | --- |
+| `page` | `0` | Zero-based; must be 0 or greater |
+| `size` | `25` | Must be between 1 and 100 |
+
+Results are ordered by `occurredAt` descending (newest first). The response contains:
+
+- `items`: audit entries with id, actor user id, action, resource type/id, summary, source IP, and occurrence timestamp.
+- `page`, `size`: the effective page and page size.
+- `totalElements`, `totalPages`: pagination metadata.
+
+Example request:
+
+```http
+GET /api/v1/admin/security/audit-logs?page=0&size=25
+```
+
+The endpoint currently provides pagination only; actor, resource, action, and date filters are not implemented. Authentication event data is not merged into this response and remains available through its separately protected endpoint.
 
 ## Integrity
 
@@ -19,9 +47,7 @@ This database control protects against ordinary application-level changes, but i
 | Incident tasks | Created, updated, comment added |
 | Evidence | Uploaded, hash verified, hash mismatch |
 | Authentication | Login success and failure (separate authentication event table) |
-| Sessions | Session creation and revocation (session state table) |
-
-Read-only list/history endpoints for the general audit log are not currently exposed as a dedicated API. Any future endpoint must be restricted to an explicit audit-read permission, paginated, and must not expose sensitive authentication data or secrets.
+| Sessions | Session creation and revocation state |
 
 ## Deployment note
 
