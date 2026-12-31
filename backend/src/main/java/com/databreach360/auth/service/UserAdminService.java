@@ -56,6 +56,10 @@ public class UserAdminService {
         }
 
         boolean clientRepresentative = codes.contains("CLIENT_REPRESENTATIVE");
+        if (clientRepresentative && codes.size() > 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "A client representative account cannot be combined with internal platform roles.");
+        }
         if (clientRepresentative && request.clientId() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "A client representative must be assigned to a client.");
