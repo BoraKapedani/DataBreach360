@@ -5,7 +5,7 @@ import java.time.Instant;
 
 @Entity
 @Table(name = "Evidence", indexes = {
-    @Index(name = "ix_evidence_incident_id", columnList = "incidentId"),
+    @Index(name = "ix_evidence_incident_id", columnList = "incident_id"),
     @Index(name = "ix_evidence_sha256", columnList = "sha256")
 })
 public class Evidence {
