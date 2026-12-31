@@ -14,6 +14,13 @@ import java.util.Set;
 @Service
 public class IncidentTaskService {
     private static final Set<String> STATUSES=Set.of("OPEN","IN_PROGRESS","BLOCKED","COMPLETED","CANCELLED");
+    private static final java.util.Map<String,Set<String>> TRANSITIONS=java.util.Map.of(
+        "OPEN",Set.of("IN_PROGRESS","CANCELLED"),
+        "IN_PROGRESS",Set.of("OPEN","BLOCKED","COMPLETED","CANCELLED"),
+        "BLOCKED",Set.of("IN_PROGRESS","CANCELLED"),
+        "COMPLETED",Set.of(),
+        "CANCELLED",Set.of()
+    );
     private static final Set<String> ASSIGNEE_ROLES=Set.of("INCIDENT_MANAGER","SECURITY_ANALYST","FORENSIC_INVESTIGATOR");
     private final IncidentRepository incidents;
     private final IncidentTaskRepository tasks;
@@ -71,6 +78,8 @@ public class IncidentTaskService {
         if(!allowed(auth,"TASKS_UPDATE"))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         User user=actor(auth);IncidentTask t=task(taskId,user);
         if(!STATUSES.contains(req.status()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unsupported task status.");
+        if(!TRANSITIONS.getOrDefault(t.getStatus(),Set.of()).contains(req.status()) && !t.getStatus().equals(req.status()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Invalid task status transition: "+t.getStatus()+" -> "+req.status()+".");
         if(!allowed(auth,"TASKS_MANAGE") && !java.util.Objects.equals(t.getAssignedToUserId(),user.getId()))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Only task managers or the assigned user may update this task.");
         if(!allowed(auth,"TASKS_MANAGE") && (req.assignedToUserId()!=null && !req.assignedToUserId().equals(t.getAssignedToUserId())))
