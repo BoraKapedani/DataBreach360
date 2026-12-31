@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -52,7 +53,7 @@ class IncidentServiceAuthorizationTest {
     @Test
     void clientRepresentativeCanOnlyListOwnClientIncidents() {
         when(authentication.getAuthorities()).thenReturn(
-            List.of(new SimpleGrantedAuthority("CLIENT_INCIDENTS_READ")));
+            List.<GrantedAuthority>of(new SimpleGrantedAuthority("CLIENT_INCIDENTS_READ")));
         when(incidents.findAllByClientId(eq(42L), any(Pageable.class))).thenReturn(Page.empty());
 
         Page<?> result = service.list(authentication, null, null, 0, 20);
