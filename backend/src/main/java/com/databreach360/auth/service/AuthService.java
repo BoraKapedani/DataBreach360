@@ -5,6 +5,7 @@ import com.databreach360.auth.dto.SessionResponse;
 import com.databreach360.auth.dto.TokenResponse;
 import com.databreach360.domain.entity.User;
 import com.databreach360.repository.UserRepository;
+import com.databreach360.security.JwtUserId;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -75,14 +76,14 @@ public class AuthService {
     }
 
     public void logout(Jwt jwt) {
-        sessions.revokeCurrent(jwt.getId(), jwt.getClaim("uid"));
+        sessions.revokeCurrent(jwt.getId(), JwtUserId.from(jwt));
     }
 
     public List<SessionResponse> listSessions(Jwt jwt) {
-        return sessions.list(jwt.getClaim("uid"), jwt.getId());
+        return sessions.list(JwtUserId.from(jwt), jwt.getId());
     }
 
     public void revokeSession(Jwt jwt, Long sessionId) {
-        sessions.revoke(jwt.getClaim("uid"), sessionId);
+        sessions.revoke(JwtUserId.from(jwt), sessionId);
     }
 }

@@ -1,6 +1,7 @@
 package com.databreach360.security;
 
 import com.databreach360.auth.service.UserSessionService;
+import com.databreach360.security.JwtUserId;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
@@ -46,7 +47,7 @@ public class SecurityConfig {
     JwtDecoder jwtDecoder(SecretKey key, UserSessionService sessions) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         OAuth2TokenValidator<Jwt> sessionValidator = jwt -> {
-            Long userId = jwt.getClaim("uid");
+            Long userId = JwtUserId.from(jwt);
             boolean valid = sessions.isValid(jwt.getId(), userId, Instant.now());
             return valid ? OAuth2TokenValidatorResult.success() :
                 OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token",
