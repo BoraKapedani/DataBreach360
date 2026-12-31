@@ -9,6 +9,7 @@ DataBreach360 uses stateless bearer-token authentication.
 - `GET /api/v1/admin/users` — list user accounts; requires `USERS_MANAGE`.
 - `POST /api/v1/admin/users` — create an account and assign existing role codes; requires `USERS_MANAGE`.
 - `PATCH /api/v1/admin/users/{id}/disable` — disable an account; requires `USERS_MANAGE`.
+- `GET /api/v1/admin/security/authentication-events` — paginated authentication history; requires `AUDIT_LOGS_READ`.
 - `GET /api/v1/status` — public API status check.
 
 Send protected requests with:
@@ -52,6 +53,12 @@ The password is stored as a BCrypt hash. Login errors do not disclose whether an
 
 There is no public self-registration endpoint. Account creation is restricted to authenticated users with `USERS_MANAGE`. Role codes must already exist in the database. Only a user holding the System Administrator role can assign `SYSTEM_ADMINISTRATOR`. An administrator cannot disable their own account through this endpoint.
 
+## Authentication event monitoring
+
+Migration V3 creates `Authentication_Events`. Successful and failed login attempts are recorded with the submitted email, account ID when known, source IP, user-agent and timestamp. Passwords and tokens are never written to this log. Failed attempts for unknown email addresses are also retained, with a null user ID.
+
+Users with `AUDIT_LOGS_READ` can read the newest events through the paginated security endpoint. The page size is limited to 100 records.
+
 ## Authorization model
 
 Authorities are loaded from the database on authentication and embedded in the signed token as role and permission codes. Role authorities use the `ROLE_` prefix; permissions retain their catalogue codes. Method-level authorization uses `hasRole(...)` or `hasAuthority(...)`.
@@ -62,5 +69,4 @@ JWTs are short-lived. A role or permission change takes effect in newly issued t
 
 - Add login throttling and account lockout.
 - Add refresh-token rotation and logout/revocation.
-- Add audit events for successful and failed authentication.
 - Enforce client/tenant scope in every incident and evidence query. A role alone is not tenant isolation.
