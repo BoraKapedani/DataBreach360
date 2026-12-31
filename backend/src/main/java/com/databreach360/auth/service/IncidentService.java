@@ -13,10 +13,22 @@ import org.springframework.web.server.ResponseStatusException;
 import java.security.SecureRandom;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class IncidentService {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Map<IncidentStatus, Set<IncidentStatus>> ALLOWED_TRANSITIONS = Map.of(
+        IncidentStatus.NEW, Set.of(IncidentStatus.TRIAGED),
+        IncidentStatus.TRIAGED, Set.of(IncidentStatus.INVESTIGATING),
+        IncidentStatus.INVESTIGATING, Set.of(IncidentStatus.CONTAINMENT),
+        IncidentStatus.CONTAINMENT, Set.of(IncidentStatus.INVESTIGATING, IncidentStatus.ERADICATION),
+        IncidentStatus.ERADICATION, Set.of(IncidentStatus.RECOVERY),
+        IncidentStatus.RECOVERY, Set.of(IncidentStatus.CLOSED),
+        IncidentStatus.CLOSED, Set.of()
+    );
+
     private final IncidentRepository incidents;
     private final IncidentHistoryRepository history;
     private final UserRepository users;
@@ -124,10 +136,9 @@ public class IncidentService {
         Incident incident = scopedIncident(id, current);
         IncidentStatus old = incident.getStatus();
         IncidentStatus next = request.status();
-        if (old == IncidentStatus.CLOSED)
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Closed incidents cannot be reopened.");
-        if (next == IncidentStatus.NEW)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An incident cannot return to NEW.");
+        if (!ALLOWED_TRANSITIONS.getOrDefault(old, Set.of()).contains(next))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Invalid incident status transition: " + old + " -> " + next + ".");
         if (next == IncidentStatus.CLOSED && !hasAuthority(authentication, "INCIDENTS_CLOSE"))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Closing incidents requires INCIDENTS_CLOSE.");
         incident.changeStatus(next);
@@ -141,11 +152,16 @@ public class IncidentService {
     @Transactional(readOnly = true)
     public List<IncidentHistorySummary> history(Long id, Authentication authentication) {
         User current = actor(authentication);
-        Incident incident = scopedIncident(id, current);
-        if (!hasAuthority(authentication, "INCIDENTS_READ")
-                && !hasAuthority(authentication, "CLIENT_INCIDENT_UPDATES_READ"))
+        boolean clientRepresentative = hasRole(current, "CLIENT_REPRESENTATIVE");
+        if (clientRepresentative && !hasAuthority(authentication, "CLIENT_INCIDENT_UPDATES_READ"))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        return history.findAllByIncidentIdOrderByOccurredAtAsc(incident.getId())
-            .stream().map(IncidentHistorySummary::from).toList();
+        if (!clientRepresentative && !hasAuthority(authentication, "INCIDENTS_READ"))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        Incident incident = scopedIncident(id, current);
+        List<IncidentHistory> entries = clientRepresentative
+            ? history.findAllByIncidentIdAndEventTypeInOrderByOccurredAtAsc(
+                incident.getId(), List.of("CREATED", "STATUS_CHANGED"))
+            : history.findAllByIncidentIdOrderByOccurredAtAsc(incident.getId());
+        return entries.stream().map(IncidentHistorySummary::from).toList();
     }
 }
