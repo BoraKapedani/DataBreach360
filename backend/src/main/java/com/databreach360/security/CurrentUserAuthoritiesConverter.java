@@ -3,6 +3,7 @@ package com.databreach360.security;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
@@ -19,7 +20,12 @@ public class CurrentUserAuthoritiesConverter implements Converter<Jwt, Collectio
 
     @Override
     public Collection<GrantedAuthority> convert(Jwt jwt) {
-        UserDetails currentUser = userDetailsService.loadUserByUsername(jwt.getSubject());
+        final UserDetails currentUser;
+        try {
+            currentUser = userDetailsService.loadUserByUsername(jwt.getSubject());
+        } catch (UsernameNotFoundException ex) {
+            throw new JwtException("The account associated with this token no longer exists.", ex);
+        }
         if (!currentUser.isEnabled()) {
             throw new JwtException("The account is disabled.");
         }
