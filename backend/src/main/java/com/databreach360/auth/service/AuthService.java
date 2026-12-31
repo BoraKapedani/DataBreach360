@@ -1,6 +1,7 @@
 package com.databreach360.auth.service;
 
 import com.databreach360.auth.dto.LoginRequest;
+import com.databreach360.auth.dto.SessionResponse;
 import com.databreach360.auth.dto.TokenResponse;
 import com.databreach360.domain.entity.User;
 import com.databreach360.repository.UserRepository;
@@ -19,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class AuthService {
@@ -26,19 +28,18 @@ public class AuthService {
     private final JwtEncoder jwtEncoder;
     private final UserRepository users;
     private final AuthenticationAuditService audit;
+    private final UserSessionService sessions;
     private final long expirationMinutes;
 
     public AuthService(AuthenticationManager authenticationManager, JwtEncoder jwtEncoder,
-            UserRepository users, AuthenticationAuditService audit,
+            UserRepository users, AuthenticationAuditService audit, UserSessionService sessions,
             @Value("${security.jwt.expiration-minutes:15}") long expirationMinutes) {
-        this.authenticationManager = authenticationManager;
-        this.jwtEncoder = jwtEncoder;
-        this.users = users;
-        this.audit = audit;
+        this.authenticationManager = authenticationManager; this.jwtEncoder = jwtEncoder;
+        this.users = users; this.audit = audit; this.sessions = sessions;
         this.expirationMinutes = expirationMinutes;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public TokenResponse login(LoginRequest request, HttpServletRequest httpRequest) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         String sourceIp = httpRequest.getRemoteAddr();
@@ -49,31 +50,39 @@ public class AuthService {
                 new UsernamePasswordAuthenticationToken(email, request.password()));
             User user = users.findByEmailIgnoreCase(authentication.getName())
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
-
             audit.record(user.getId(), email, true, sourceIp, userAgent);
-
             Instant now = Instant.now();
             Instant expiresAt = now.plusSeconds(expirationMinutes * 60);
+            String tokenId = UUID.randomUUID().toString();
             List<String> authorities = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority).distinct().sorted().toList();
-
-            JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer("databreach360").issuedAt(now).expiresAt(expiresAt)
-                .subject(user.getEmail()).claim("uid", user.getId())
-                .claim("name", user.getFullName()).claim("authorities", authorities).build();
-
+            JwtClaimsSet claims = JwtClaimsSet.builder().issuer("databreach360")
+                .issuedAt(now).expiresAt(expiresAt).id(tokenId).subject(user.getEmail())
+                .claim("uid", user.getId()).claim("name", user.getFullName())
+                .claim("authorities", authorities).build();
             String token = jwtEncoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
-
+            sessions.register(user.getId(), tokenId, now, expiresAt, sourceIp, userAgent);
             List<String> roles = authorities.stream().filter(a -> a.startsWith("ROLE_"))
                 .map(a -> a.substring(5)).toList();
             List<String> permissions = authorities.stream().filter(a -> !a.startsWith("ROLE_")).toList();
-
             return new TokenResponse(token, "Bearer", expiresAt, user.getFullName(),
                 user.getEmail(), roles, permissions);
         } catch (AuthenticationException ex) {
             audit.record(candidate == null ? null : candidate.getId(), email, false, sourceIp, userAgent);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
+    }
+
+    public void logout(Jwt jwt) {
+        sessions.revokeCurrent(jwt.getId(), jwt.getClaim("uid"));
+    }
+
+    public List<SessionResponse> listSessions(Jwt jwt) {
+        return sessions.list(jwt.getClaim("uid"), jwt.getId());
+    }
+
+    public void revokeSession(Jwt jwt, Long sessionId) {
+        sessions.revoke(jwt.getClaim("uid"), sessionId);
     }
 }
