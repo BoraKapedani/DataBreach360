@@ -99,6 +99,10 @@ public class EvidenceStorageService {
         return new FileSystemResource(file);
     }
 
+    public void delete(String storageKey) throws IOException {
+        Files.deleteIfExists(resolveKey(storageKey));
+    }
+
     public boolean verify(String storageKey, String expectedHash) throws IOException {
         Path file = resolveKey(storageKey);
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return false;

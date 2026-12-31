@@ -60,13 +60,22 @@ public class EvidenceService {
         try { stored=storage.store(file); }
         catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,ex.getMessage()); }
         catch (IOException ex) { throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"Evidence storage failed."); }
-        Evidence saved=evidence.save(new Evidence(incidentId,stored.fileName(),stored.mediaType(),
-            stored.sizeBytes(),stored.sha256(),stored.storageKey(),user.getId()));
-        custody.save(new EvidenceCustodyEvent(saved.getId(),user.getId(),"UPLOADED",
-            "SHA-256: "+stored.sha256()+"; bytes: "+stored.sizeBytes()));
-        audit.save(new AuditLog(user.getId(),"EVIDENCE_UPLOADED","EVIDENCE",
-            saved.getId().toString(),"Evidence uploaded for incident "+incidentId,ip));
-        return EvidenceSummary.from(saved);
+        try {
+            Evidence saved=evidence.saveAndFlush(new Evidence(incidentId,stored.fileName(),stored.mediaType(),
+                stored.sizeBytes(),stored.sha256(),stored.storageKey(),user.getId()));
+            custody.saveAndFlush(new EvidenceCustodyEvent(saved.getId(),user.getId(),"UPLOADED",
+                "SHA-256: "+stored.sha256()+"; bytes: "+stored.sizeBytes()));
+            audit.saveAndFlush(new AuditLog(user.getId(),"EVIDENCE_UPLOADED","EVIDENCE",
+                saved.getId().toString(),"Evidence uploaded for incident "+incidentId,ip));
+            return EvidenceSummary.from(saved);
+        } catch (RuntimeException ex) {
+            try {
+                storage.delete(stored.storageKey());
+            } catch (IOException cleanupError) {
+                ex.addSuppressed(cleanupError);
+            }
+            throw ex;
+        }
     }
 
     @Transactional(readOnly=true)
