@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.*;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
@@ -46,14 +47,9 @@ public class AuthService {
                 .map(GrantedAuthority::getAuthority).distinct().sorted().toList();
 
             JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer("databreach360")
-                .issuedAt(now)
-                .expiresAt(expiresAt)
-                .subject(user.getEmail())
-                .claim("uid", user.getId())
-                .claim("name", user.getFullName())
-                .claim("authorities", authorities)
-                .build();
+                .issuer("databreach360").issuedAt(now).expiresAt(expiresAt)
+                .subject(user.getEmail()).claim("uid", user.getId())
+                .claim("name", user.getFullName()).claim("authorities", authorities).build();
 
             String token = jwtEncoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
