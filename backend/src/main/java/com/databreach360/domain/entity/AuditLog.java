@@ -5,9 +5,9 @@ import java.time.Instant;
 
 @Entity
 @Table(name = "Audit_Logs", indexes = {
-    @Index(name = "ix_audit_logs_occurred_at", columnList = "occurredAt"),
-    @Index(name = "ix_audit_logs_actor", columnList = "actorUserId"),
-    @Index(name = "ix_audit_logs_resource", columnList = "resourceType,resourceId")
+    @Index(name = "ix_audit_logs_occurred_at", columnList = "occurred_at"),
+    @Index(name = "ix_audit_logs_actor", columnList = "actor_user_id"),
+    @Index(name = "ix_audit_logs_resource", columnList = "resource_type,resource_id")
 })
 public class AuditLog {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
