@@ -21,6 +21,8 @@ public class EvidenceStorageService {
             throws IOException {
         this.root = Paths.get(storagePath).toAbsolutePath().normalize();
         Files.createDirectories(root);
+        if (!Files.isDirectory(root) || !Files.isWritable(root))
+            throw new IllegalStateException("Evidence storage directory must be writable.");
     }
 
     public StoredEvidence store(MultipartFile file) throws IOException {
@@ -28,13 +30,18 @@ public class EvidenceStorageService {
         if (file.getSize() > MAX_BYTES) throw new IllegalArgumentException("Evidence file exceeds 25 MB.");
         String type = file.getContentType() == null ? "" : file.getContentType().toLowerCase();
         if (!ALLOWED_TYPES.contains(type)) throw new IllegalArgumentException("Unsupported evidence media type.");
+
+        byte[] bytes = file.getBytes();
+        if (!matchesContentType(type, bytes))
+            throw new IllegalArgumentException("File content does not match the declared media type.");
+
         String original = Paths.get(file.getOriginalFilename() == null ? "evidence" :
             file.getOriginalFilename()).getFileName().toString().replaceAll("[^A-Za-z0-9._ -]", "_");
         if (original.isBlank() || original.length() > 180) original = "evidence";
         String key = UUID.randomUUID().toString();
         Path target = root.resolve(key).normalize();
         if (!target.getParent().equals(root)) throw new IllegalStateException("Invalid storage path.");
-        byte[] bytes = file.getBytes();
+
         String hash;
         try {
             hash = java.util.HexFormat.of().formatHex(
@@ -44,6 +51,38 @@ public class EvidenceStorageService {
         }
         Files.write(target, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         return new StoredEvidence(key, original, type, bytes.length, hash);
+    }
+
+    private boolean matchesContentType(String type, byte[] bytes) {
+        if (bytes.length == 0) return false;
+        return switch (type) {
+            case "application/pdf" -> startsWith(bytes, new byte[]{'%', 'P', 'D', 'F', '-'});
+            case "image/jpeg" -> startsWith(bytes, new byte[]{(byte)0xFF, (byte)0xD8, (byte)0xFF});
+            case "image/png" -> startsWith(bytes, new byte[]{
+                (byte)0x89, 'P', 'N', 'G', 13, 10, 26, 10
+            });
+            case "application/vnd.tcpdump.pcap" -> startsWith(bytes, new byte[]{
+                (byte)0xD4, (byte)0xC3, (byte)0xB2, (byte)0xA1
+            }) || startsWith(bytes, new byte[]{
+                (byte)0xA1, (byte)0xB2, (byte)0xC3, (byte)0xD4
+            }) || startsWith(bytes, new byte[]{
+                0x4D, 0x3C, (byte)0xB2, (byte)0xA1
+            }) || startsWith(bytes, new byte[]{
+                (byte)0xA1, (byte)0xB2, 0x3C, 0x4D
+            });
+            case "text/plain", "text/csv", "application/json" -> {
+                boolean noBinaryNulls = true;
+                for (byte value : bytes) if (value == 0) { noBinaryNulls = false; break; }
+                yield noBinaryNulls;
+            }
+            default -> false;
+        };
+    }
+
+    private boolean startsWith(byte[] value, byte[] prefix) {
+        if (value.length < prefix.length) return false;
+        for (int i = 0; i < prefix.length; i++) if (value[i] != prefix[i]) return false;
+        return true;
     }
 
     public boolean verify(String storageKey, String expectedHash) throws IOException {
@@ -56,6 +95,8 @@ public class EvidenceStorageService {
                 digest, java.util.HexFormat.of().parseHex(expectedHash));
         } catch (java.security.NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 is unavailable.", ex);
+        } catch (IllegalArgumentException ex) {
+            return false;
         }
     }
 
