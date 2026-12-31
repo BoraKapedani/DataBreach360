@@ -87,9 +87,30 @@
         } catch (error) { message("evidence-message", error.message, "error"); }
         finally { verify.disabled = false; verify.textContent = "Verify"; }
       });
+      const download = document.createElement("button"); download.className = "table-action subtle"; download.textContent = "Download";
+      download.addEventListener("click", async () => {
+        download.disabled = true; download.textContent = "Preparing…";
+        try {
+          const response = await fetch(apiBase() + "/api/v1/evidence/" + item.id + "/download", {
+            headers: {Authorization: "Bearer " + accessToken}
+          });
+          if (!response.ok) {
+            const detail = await response.text();
+            throw new Error(detail || "Download failed (" + response.status + ").");
+          }
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = url; anchor.download = item.fileName || ("evidence-" + item.id);
+          document.body.append(anchor); anchor.click(); anchor.remove();
+          URL.revokeObjectURL(url);
+          message("evidence-message", "Evidence download started.", "success");
+        } catch (error) { message("evidence-message", error.message, "error"); }
+        finally { download.disabled = false; download.textContent = "Download"; }
+      });
       const custody = document.createElement("button"); custody.className = "table-action subtle"; custody.textContent = "Custody";
       custody.addEventListener("click", () => showCustody(item));
-      actions.append(verify, custody); tr.append(name,size,hash,date,actions); tbody.append(tr);
+      actions.append(verify, download, custody); tr.append(name,size,hash,date,actions); tbody.append(tr);
     });
   };
   const showCustody = async (item) => {
