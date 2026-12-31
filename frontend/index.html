@@ -59,7 +59,15 @@
       <div class="custody-panel" id="custody-panel" hidden><div class="panel-heading"><div><h4>Chain of custody</h4><p id="custody-caption">Evidence event history</p></div><button class="text-button" id="close-custody" type="button">Close</button></div><div id="custody-list" class="custody-list"></div></div>
     </section>
 
-    <section class="bottom-grid">
+    <section class="panel tasks-panel" id="tasks">
+<div class="panel-heading"><div><h3>Incident response tasks</h3><p>Assign investigation work and track response progress.</p></div><span class="tag tag-blue">RESPONSE WORKFLOW</span></div>
+<div class="task-toolbar"><label>Incident ID<input id="task-incident-id" type="number" min="1" placeholder="Incident ID"></label><button class="secondary-button" id="load-tasks" type="button">Load tasks</button></div>
+<form id="task-form" class="task-form">
+<label>Task title<input id="task-title" maxlength="180" required placeholder="Review affected systems"></label>
+<label>Description<textarea id="task-description" maxlength="3000" rows="2" placeholder="Investigation activity"></textarea></label>
+<div class="task-form-row"><label>Assignee user ID<input id="task-assignee" type="number" min="1" placeholder="Optional"></label><label>Due date<input id="task-due" type="datetime-local"></label><button class="primary-button" id="create-task" type="submit">Create task</button></div>
+</form><div id="task-message" class="inline-message" role="status"></div><div id="task-list" class="task-list"><div class="task-empty">Sign in and load an incident to view response tasks.</div></div>
+</section><section class="bottom-grid">
       <article class="panel" id="incidents"><div class="panel-heading"><div><h3>Incident management</h3><p>Tenant-scoped incident records</p></div><span class="tag tag-blue">API</span></div><p class="panel-note">Incident listing, status transitions, assignment and history are provided by the secured backend API.</p></article>
       <article class="panel" id="audit"><div class="panel-heading"><div><h3>Audit & compliance</h3><p>Traceability by design</p></div><span class="tag tag-green">AUDITED</span></div><p class="panel-note">Evidence uploads and hash verification outcomes generate audit records and custody events.</p></article>
     </section>

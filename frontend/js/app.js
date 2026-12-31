@@ -143,7 +143,7 @@
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || data.detail || "Sign-in failed (" + response.status + ").");
-      accessToken = data.accessToken || data.token;
+      accessToken = data.accessToken;
       if (!accessToken) throw new Error("The login response did not include an access token.");
       setSession({fullName:data.fullName,email:data.email,roles:data.roles || []});
       $("login-password").value = "";
@@ -156,7 +156,7 @@
       } catch (_) {}
       try {
         const incidents = await request("/api/v1/incidents?page=0&size=100");
-        $("metric-incidents").textContent = incidents.totalElements ?? (incidents.content || []).length;
+        $("metric-incidents").textContent = Array.isArray(incidents) ? incidents.length : (incidents.totalElements ?? (incidents.content || []).length);
       } catch (_) {}
     } catch (error) {
       accessToken = null; message("auth-message", error.message, "error");
@@ -184,5 +184,56 @@
     document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
     link.classList.add("active");
   }));
+
+  const taskIncident = () => {
+    const id = Number($("task-incident-id").value || $("incident-id").value);
+    if (!Number.isSafeInteger(id) || id < 1) throw new Error("Enter a valid incident ID.");
+    return id;
+  };
+  const loadTasks = async () => {
+    const tasks = await request("/api/v1/incidents/" + taskIncident() + "/tasks");
+    const list = $("task-list"); list.replaceChildren();
+    if (!tasks.length) { const empty=document.createElement("div"); empty.className="task-empty"; empty.textContent="No response tasks for this incident."; list.append(empty); return; }
+    tasks.forEach(task => {
+      const card=document.createElement("article"); card.className="task-card";
+      const main=document.createElement("div"); main.className="task-card-main";
+      const heading=document.createElement("div"); heading.className="task-card-heading";
+      const title=document.createElement("b"); title.textContent=task.title;
+      const status=document.createElement("span"); status.className="task-status"; status.textContent=task.status.replaceAll("_"," ");
+      heading.append(title,status);
+      const desc=document.createElement("p"); desc.textContent=task.description || "No description.";
+      const meta=document.createElement("small"); meta.textContent="Task #"+task.id+" · Assignee: "+(task.assignedToUserId ?? "Unassigned")+" · Due: "+safeDate(task.dueAt);
+      main.append(heading,desc,meta);
+      const controls=document.createElement("div"); controls.className="task-controls";
+      const select=document.createElement("select"); select.setAttribute("aria-label","Task status");
+      ["OPEN","IN_PROGRESS","BLOCKED","COMPLETED","CANCELLED"].forEach(value=>{const opt=document.createElement("option");opt.value=value;opt.textContent=value.replaceAll("_"," ");select.append(opt);});
+      select.value=task.status;
+      const save=document.createElement("button"); save.type="button";save.className="table-action";save.textContent="Update";
+      save.addEventListener("click",async()=>{save.disabled=true;try{
+        await request("/api/v1/tasks/"+task.id,{method:"PATCH",body:JSON.stringify({title:task.title,description:task.description,status:select.value,assignedToUserId:task.assignedToUserId,dueAt:task.dueAt})});
+        message("task-message","Task updated.","success");await loadTasks();
+      }catch(error){message("task-message",error.message,"error");}finally{save.disabled=false;}});
+      const comments=document.createElement("button");comments.type="button";comments.className="table-action subtle";comments.textContent="Comments";
+      comments.addEventListener("click",async()=>{try{
+        const rows=await request("/api/v1/tasks/"+task.id+"/comments");
+        const history=rows.map(c=>"User #"+c.authorUserId+" · "+safeDate(c.createdAt)+"\n"+c.body).join("\n\n")||"No comments yet.";
+        window.alert(history);
+        const body=window.prompt("Add a comment to this task:");
+        if(body && body.trim()){await request("/api/v1/tasks/"+task.id+"/comments",{method:"POST",body:JSON.stringify({body:body.trim()})});message("task-message","Comment added.","success");}
+      }catch(error){message("task-message",error.message,"error");}});
+      controls.append(select,save,comments);card.append(main,controls);list.append(card);
+    });
+  };
+  $("load-tasks").addEventListener("click",async()=>{try{await loadTasks();message("task-message","Tasks loaded.","success");}catch(error){message("task-message",error.message,"error");}});
+  $("task-form").addEventListener("submit",async event=>{
+    event.preventDefault();const button=$("create-task");button.disabled=true;
+    try{
+      const due=$("task-due").value;
+      const payload={title:$("task-title").value.trim(),description:$("task-description").value.trim()||null,assignedToUserId:$("task-assignee").value?Number($("task-assignee").value):null,dueAt:due?new Date(due).toISOString():null};
+      await request("/api/v1/incidents/"+taskIncident()+"/tasks",{method:"POST",body:JSON.stringify(payload)});
+      $("task-title").value="";$("task-description").value="";$("task-assignee").value="";$("task-due").value="";
+      await loadTasks();message("task-message","Task created.","success");
+    }catch(error){message("task-message",error.message,"error");}finally{button.disabled=false;}
+  });
   $("metric-checks").textContent = "0";
 })();
