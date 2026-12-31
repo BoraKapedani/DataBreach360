@@ -10,7 +10,7 @@ Data Breach Management System for ABC Cybersecurity.
 
 ## Backend quick start
 
-Requires Java 21 and Maven. Configure the database and security environment variables before starting the API. See [Authentication and authorization](docs/authentication.md) for setup, the one-time administrator bootstrap, and API endpoints.
+Requires Java 21, Maven, and SQL Server. Configure the database and security environment variables before starting the API. See [Local development on Windows](docs/local-development-windows.md) for a safe step-by-step setup, and [Authentication and authorization](docs/authentication.md) for the security model and API endpoints.
 
 From the backend directory:
 
