@@ -61,12 +61,12 @@ Users with `AUDIT_LOGS_READ` can read the newest events through the paginated se
 
 ## Authorization model
 
-Authorities are loaded from the database on authentication and embedded in the signed token as role and permission codes. Role authorities use the `ROLE_` prefix; permissions retain their catalogue codes. Method-level authorization uses `hasRole(...)` or `hasAuthority(...)`.
+The JWT signature and expiration are validated on every request. The token identifies the account, but roles and permissions are reloaded from the database for each authenticated request. This ensures that disabling a user or client, or changing the user's role/permissions, takes effect immediately for already-issued tokens. The database must therefore be available for protected requests.
 
-JWTs are short-lived. A role or permission change takes effect in newly issued tokens; a later iteration should add token revocation/session tracking for immediate invalidation.
+Role authorities use the `ROLE_` prefix; permissions retain their catalogue codes. Method-level authorization uses `hasRole(...)` or `hasAuthority(...)`.
 
-## Important next security work
+## Remaining security work
 
 - Add login throttling and account lockout.
-- Add refresh-token rotation and logout/revocation.
+- Add refresh-token rotation and explicit logout/session revocation.
 - Enforce client/tenant scope in every incident and evidence query. A role alone is not tenant isolation.
