@@ -10,7 +10,7 @@ Data Breach Management System for ABC Cybersecurity.
 
 ## Backend quick start
 
-Requires Java 21 and Maven. Configure the database and security environment variables before starting the API. See [Authentication and authorization](docs/authentication.md) for the complete setup, including the one-time administrator bootstrap.
+Requires Java 21 and Maven. Configure the database and security environment variables before starting the API. See [Authentication and authorization](docs/authentication.md) for setup, the one-time administrator bootstrap, and API endpoints.
 
 From the backend directory:
 
@@ -24,6 +24,7 @@ The API listens on port 8080 by default. Check `GET /api/v1/status` for the appl
 
 - Passwords are stored using BCrypt.
 - API access uses short-lived signed JWT bearer tokens.
+- User provisioning is restricted by the `USERS_MANAGE` permission.
 - Roles and permissions are managed separately.
 - Evidence files must be stored privately; the database stores metadata and storage keys.
 - Client data access must be scoped server-side to the authenticated client.

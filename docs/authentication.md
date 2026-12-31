@@ -6,6 +6,9 @@ DataBreach360 uses stateless bearer-token authentication.
 
 - `POST /api/v1/auth/login` — authenticate with email and password; returns a short-lived JWT.
 - `GET /api/v1/auth/me` — returns the authenticated account and its current authorities.
+- `GET /api/v1/admin/users` — list user accounts; requires `USERS_MANAGE`.
+- `POST /api/v1/admin/users` — create an account and assign existing role codes; requires `USERS_MANAGE`.
+- `PATCH /api/v1/admin/users/{id}/disable` — disable an account; requires `USERS_MANAGE`.
 - `GET /api/v1/status` — public API status check.
 
 Send protected requests with:
@@ -37,7 +40,7 @@ Generate a JWT key with OpenSSL:
 openssl rand -base64 32
 ```
 
-Set the resulting value as `JWT_SECRET`. Do not use the example value from documentation as a real secret.
+Set the resulting value as `JWT_SECRET`. Never use a public example as a real secret.
 
 ## Initial administrator
 
@@ -45,9 +48,13 @@ The V2 migration seeds the role and permission catalogue. To create the first ad
 
 The password is stored as a BCrypt hash. Login errors do not disclose whether an email exists.
 
+## User administration
+
+There is no public self-registration endpoint. Account creation is restricted to authenticated users with `USERS_MANAGE`. Role codes must already exist in the database. Only a user holding the System Administrator role can assign `SYSTEM_ADMINISTRATOR`. An administrator cannot disable their own account through this endpoint.
+
 ## Authorization model
 
-Authorities are loaded from the database on authentication and embedded in the signed token as role and permission codes. Role authorities use the `ROLE_` prefix; permissions retain their catalogue codes. Method-level authorization can use `hasRole(...)` or `hasAuthority(...)`.
+Authorities are loaded from the database on authentication and embedded in the signed token as role and permission codes. Role authorities use the `ROLE_` prefix; permissions retain their catalogue codes. Method-level authorization uses `hasRole(...)` or `hasAuthority(...)`.
 
 JWTs are short-lived. A role or permission change takes effect in newly issued tokens; a later iteration should add token revocation/session tracking for immediate invalidation.
 
@@ -55,6 +62,5 @@ JWTs are short-lived. A role or permission change takes effect in newly issued t
 
 - Add login throttling and account lockout.
 - Add refresh-token rotation and logout/revocation.
-- Add administrator-only user provisioning and role assignment endpoints.
 - Add audit events for successful and failed authentication.
 - Enforce client/tenant scope in every incident and evidence query. A role alone is not tenant isolation.
