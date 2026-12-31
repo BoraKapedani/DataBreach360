@@ -3,7 +3,8 @@ package com.databreach360.auth;
 import com.databreach360.auth.dto.*;
 import com.databreach360.auth.service.EvidenceService;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.HttpStatus;
+import org.springframework.core.io.Resource;
+import org.springframework.http.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -25,6 +26,11 @@ public class EvidenceController {
     @GetMapping("/incidents/{incidentId}/evidence")
     public List<EvidenceSummary> list(@PathVariable Long incidentId, Authentication auth) {
         return service.list(incidentId,auth);
+    }
+
+    @GetMapping("/evidence/{evidenceId}/download")
+    public ResponseEntity<Resource> download(@PathVariable Long evidenceId, Authentication auth) {
+        return service.download(evidenceId,auth);
     }
 
     @GetMapping("/evidence/{evidenceId}/custody")

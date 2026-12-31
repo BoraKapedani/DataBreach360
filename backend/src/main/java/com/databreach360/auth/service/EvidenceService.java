@@ -3,7 +3,8 @@ package com.databreach360.auth.service;
 import com.databreach360.auth.dto.*;
 import com.databreach360.domain.entity.*;
 import com.databreach360.repository.*;
-import org.springframework.http.HttpStatus;
+import org.springframework.core.io.Resource;
+import org.springframework.http.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,6 +76,28 @@ public class EvidenceService {
         User user=actor(auth); incident(incidentId,user);
         return evidence.findAllByIncidentIdOrderByRecordedAtDesc(incidentId)
             .stream().map(EvidenceSummary::from).toList();
+    }
+
+    @Transactional(readOnly=true)
+    public ResponseEntity<Resource> download(Long evidenceId, Authentication auth) {
+        if (!allowed(auth,"EVIDENCE_READ") || !allowed(auth,"INCIDENTS_READ"))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        User user=actor(auth);
+        Evidence item=evidence(evidenceId,user);
+        try {
+            Resource resource=storage.load(item.getStorageKey());
+            ContentDisposition disposition=ContentDisposition.attachment()
+                .filename(item.getFileName(), java.nio.charset.StandardCharsets.UTF_8).build();
+            return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(item.getMediaType()))
+                .contentLength(item.getFileSizeBytes())
+                .header(HttpHeaders.CONTENT_DISPOSITION,disposition.toString())
+                .header("X-Content-Type-Options","nosniff")
+                .cacheControl(CacheControl.noStore())
+                .body(resource);
+        } catch (IOException | IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Evidence file is unavailable.");
+        }
     }
 
     @Transactional(readOnly=true)
