@@ -2,17 +2,25 @@ package com.databreach360.domain.entity;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "Users", uniqueConstraints = @UniqueConstraint(name = "uk_users_email", columnNames = "email"))
 public class User {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(nullable = false, length = 120) private String fullName;
+    @Column(name = "full_name", nullable = false, length = 120) private String fullName;
     @Column(nullable = false, length = 254) private String email;
-    @Column(nullable = false, length = 255) private String passwordHash;
+    @Column(name = "password_hash", nullable = false, length = 255) private String passwordHash;
     @Column(nullable = false) private boolean enabled = true;
-    @Column(nullable = false, updatable = false) private Instant createdAt;
+    @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "User_Roles",
+        joinColumns = @JoinColumn(name = "user_id"),
+        inverseJoinColumns = @JoinColumn(name = "role_id"))
+    private Set<Role> roles = new HashSet<>();
 
     protected User() {}
     public User(String fullName, String email, String passwordHash) {
@@ -25,5 +33,7 @@ public class User {
     public String getPasswordHash() { return passwordHash; }
     public boolean isEnabled() { return enabled; }
     public Instant getCreatedAt() { return createdAt; }
+    public Set<Role> getRoles() { return roles; }
+    public void addRole(Role role) { roles.add(role); }
     public void disable() { enabled = false; }
 }

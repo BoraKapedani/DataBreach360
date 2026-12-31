@@ -1,0 +1,60 @@
+# Authentication and authorization
+
+DataBreach360 uses stateless bearer-token authentication.
+
+## Endpoints
+
+- `POST /api/v1/auth/login` — authenticate with email and password; returns a short-lived JWT.
+- `GET /api/v1/auth/me` — returns the authenticated account and its current authorities.
+- `GET /api/v1/status` — public API status check.
+
+Send protected requests with:
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+## Required environment
+
+Never commit production secrets or local database credentials. Configure these values in the process environment or deployment secret manager:
+
+| Variable | Purpose |
+|---|---|
+| `DB_URL` | SQL Server JDBC URL |
+| `DB_USERNAME` / `DB_PASSWORD` | Database credentials, if SQL authentication is used |
+| `JWT_SECRET` | Base64-encoded random key containing at least 32 bytes |
+| `JWT_EXPIRATION_MINUTES` | Token lifetime; defaults to 15 |
+| `SERVER_PORT` | API port; defaults to 8080 |
+| `CORS_ALLOWED_ORIGINS` | Frontend origins, comma-separated |
+| `BOOTSTRAP_ADMIN_ENABLED` | Set to true only for the initial administrator bootstrap |
+| `BOOTSTRAP_ADMIN_FULL_NAME` | Initial administrator's display name |
+| `BOOTSTRAP_ADMIN_EMAIL` | Initial administrator's email |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Initial administrator password (minimum 14 characters) |
+
+Generate a JWT key with OpenSSL:
+
+```bash
+openssl rand -base64 32
+```
+
+Set the resulting value as `JWT_SECRET`. Do not use the example value from documentation as a real secret.
+
+## Initial administrator
+
+The V2 migration seeds the role and permission catalogue. To create the first administrator, temporarily set `BOOTSTRAP_ADMIN_ENABLED=true` and provide all three bootstrap identity variables. Start the backend once. The bootstrap routine creates the account only if its email does not already exist. Then disable the bootstrap flag and remove the bootstrap password from the runtime environment.
+
+The password is stored as a BCrypt hash. Login errors do not disclose whether an email exists.
+
+## Authorization model
+
+Authorities are loaded from the database on authentication and embedded in the signed token as role and permission codes. Role authorities use the `ROLE_` prefix; permissions retain their catalogue codes. Method-level authorization can use `hasRole(...)` or `hasAuthority(...)`.
+
+JWTs are short-lived. A role or permission change takes effect in newly issued tokens; a later iteration should add token revocation/session tracking for immediate invalidation.
+
+## Important next security work
+
+- Add login throttling and account lockout.
+- Add refresh-token rotation and logout/revocation.
+- Add administrator-only user provisioning and role assignment endpoints.
+- Add audit events for successful and failed authentication.
+- Enforce client/tenant scope in every incident and evidence query. A role alone is not tenant isolation.
