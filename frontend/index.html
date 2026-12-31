@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>DataBreach360 | Security Operations</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="DataBreach360 home">
+        <span class="brand-mark">D</span>
+        <span>DataBreach<span class="brand-accent">360</span><small>ABC CYBERSECURITY</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="navigation" aria-label="Main navigation">
+        <a class="nav-item active" href="#overview"><span>▦</span> Overview</a>
+        <a class="nav-item" href="#incidents"><span>◈</span> Incidents</a>
+        <a class="nav-item" href="#evidence"><span>⬡</span> Evidence vault</a>
+        <a class="nav-item" href="#tasks"><span>☷</span> Response tasks</a>
+        <a class="nav-item" href="#reports"><span>▤</span> Reports</a>
+        <a class="nav-item" href="#audit"><span>◷</span> Audit trail</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="status-card"><span class="status-dot"></span><span><b>Platform status</b><small>Interface preview</small></span></div>
+        <div class="profile"><span class="avatar">SA</span><span><b>Security Admin</b><small>System Administrator</small></span><span class="profile-menu">···</span></div>
+      </div>
+    </aside>
+
+    <main class="main-content" id="overview">
+      <header class="topbar">
+        <div><span class="eyebrow">SECURITY OPERATIONS</span><h1>Overview</h1></div>
+        <div class="topbar-actions"><span class="environment"><i></i> DEVELOPMENT</span><button class="icon-button" aria-label="Notifications">♧<b></b></button><span class="top-avatar">SA</span></div>
+      </header>
+
+      <section class="welcome-row">
+        <div><h2>Security command center</h2><p>A unified view of incident response, evidence, and compliance activity.</p></div>
+        <span class="date-chip">●&nbsp; Workspace preview</span>
+      </section>
+
+      <section class="metric-grid" aria-label="Key metrics">
+        <article class="metric-card"><div class="metric-top"><span>Open incidents</span><span class="metric-icon violet">◈</span></div><strong>—</strong><small>Awaiting live API connection</small></article>
+        <article class="metric-card"><div class="metric-top"><span>Critical severity</span><span class="metric-icon red">!</span></div><strong>—</strong><small>Priority incident queue</small></article>
+        <article class="metric-card"><div class="metric-top"><span>Evidence records</span><span class="metric-icon blue">⬡</span></div><strong>—</strong><small>Integrity-tracked evidence</small></article>
+        <article class="metric-card"><div class="metric-top"><span>Pending tasks</span><span class="metric-icon amber">☷</span></div><strong>—</strong><small>Response actions to complete</small></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel incident-panel" id="incidents">
+          <div class="panel-heading"><div><h3>Incident activity</h3><p>Recent security cases across the workspace</p></div><a href="#incidents">View all <span>→</span></a></div>
+          <div class="empty-state"><span class="empty-icon">◈</span><b>No live incident data yet</b><p>Incident records will appear here when the API and database are connected.</p></div>
+        </article>
+        <article class="panel response-panel" id="tasks">
+          <div class="panel-heading"><div><h3>Response workflow</h3><p>Core incident lifecycle</p></div></div>
+          <div class="workflow">
+            <div><span class="step-number">01</span><span><b>Detect & report</b><small>Capture an incident securely</small></span></div>
+            <div><span class="step-number">02</span><span><b>Triage & classify</b><small>Assess impact and severity</small></span></div>
+            <div><span class="step-number">03</span><span><b>Investigate & contain</b><small>Assign response and preserve evidence</small></span></div>
+            <div><span class="step-number">04</span><span><b>Recover & close</b><small>Document outcomes and lessons learned</small></span></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="panel" id="evidence"><div class="panel-heading"><div><h3>Evidence integrity</h3><p>Chain-of-custody readiness</p></div><span class="tag tag-blue">DESIGNED</span></div><p class="panel-note">Evidence records will include SHA-256 digests, secure storage references, uploader identity, and custody events.</p></article>
+        <article class="panel" id="audit"><div class="panel-heading"><div><h3>Audit & compliance</h3><p>Traceability by design</p></div><span class="tag tag-green">PLANNED</span></div><p class="panel-note">Security-relevant actions will be captured in an append-only audit trail for investigation and reporting.</p></article>
+      </section>
+      <footer>DataBreach360 <span>·</span> ABC Cybersecurity <span>·</span> Development workspace</footer>
+    </main>
+  </div>
+  <script src="./js/app.js"></script>
+</body>
+</html>
