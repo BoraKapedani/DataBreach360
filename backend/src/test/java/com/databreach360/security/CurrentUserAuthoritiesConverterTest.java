@@ -1,9 +1,9 @@
 package com.databreach360.security;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtException;
 
@@ -28,10 +28,8 @@ class CurrentUserAuthoritiesConverterTest {
 
         var result = converter.convert(jwt());
 
-        assertEquals(List.of(
-            new SimpleGrantedAuthority("ROLE_SECURITY_ANALYST"),
-            new SimpleGrantedAuthority("INCIDENTS_READ")
-        ), result.stream().toList());
+        assertEquals(List.of("INCIDENTS_READ", "ROLE_SECURITY_ANALYST"),
+            result.stream().map(a -> a.getAuthority()).sorted().toList());
         verify(userDetailsService).loadUserByUsername("analyst@example.test");
     }
 
@@ -43,6 +41,14 @@ class CurrentUserAuthoritiesConverterTest {
             .disabled(true)
             .build();
         when(userDetailsService.loadUserByUsername("analyst@example.test")).thenReturn(disabled);
+
+        assertThrows(JwtException.class, () -> converter.convert(jwt()));
+    }
+
+    @Test
+    void rejectsPreviouslyIssuedTokenWhenAccountNoLongerExists() {
+        when(userDetailsService.loadUserByUsername("analyst@example.test"))
+            .thenThrow(new UsernameNotFoundException("not found"));
 
         assertThrows(JwtException.class, () -> converter.convert(jwt()));
     }
