@@ -8,6 +8,21 @@ CREATE TABLE Clients (
     CONSTRAINT uk_clients_code UNIQUE (code)
 );
 
+-- Preserve any incident records created before client organizations were introduced.
+INSERT INTO Clients (code, name, contact_email, active, created_at)
+SELECT
+    CONCAT('LEGACY-', CAST(source.client_id AS NVARCHAR(20))),
+    CONCAT('Legacy Client ', CAST(source.client_id AS NVARCHAR(20))),
+    NULL,
+    1,
+    SYSUTCDATETIME()
+FROM (SELECT DISTINCT client_id FROM Incidents) AS source
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM Clients AS existing_client
+    WHERE existing_client.code = CONCAT('LEGACY-', CAST(source.client_id AS NVARCHAR(20)))
+);
+
 ALTER TABLE Users ADD client_id BIGINT NULL;
 ALTER TABLE Users ADD CONSTRAINT fk_users_client
     FOREIGN KEY (client_id) REFERENCES Clients(id);
