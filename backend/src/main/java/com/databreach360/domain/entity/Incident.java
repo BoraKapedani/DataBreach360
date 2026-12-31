@@ -8,8 +8,8 @@ import java.time.Instant;
 @Entity
 @Table(name = "Incidents", indexes = {
     @Index(name = "ix_incidents_status", columnList = "status"),
-    @Index(name = "ix_incidents_created_at", columnList = "createdAt"),
-    @Index(name = "ix_incidents_client_id", columnList = "clientId")
+    @Index(name = "ix_incidents_created_at", columnList = "created_at"),
+    @Index(name = "ix_incidents_client_id", columnList = "client_id")
 })
 public class Incident {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
