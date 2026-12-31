@@ -2,8 +2,10 @@ package com.databreach360.auth.service;
 
 import com.databreach360.auth.dto.CreateUserRequest;
 import com.databreach360.auth.dto.UserSummary;
+import com.databreach360.domain.entity.Client;
 import com.databreach360.domain.entity.Role;
 import com.databreach360.domain.entity.User;
+import com.databreach360.repository.ClientRepository;
 import com.databreach360.repository.RoleRepository;
 import com.databreach360.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -20,10 +22,15 @@ import java.util.stream.Collectors;
 public class UserAdminService {
     private final UserRepository users;
     private final RoleRepository roles;
+    private final ClientRepository clients;
     private final PasswordEncoder passwordEncoder;
 
-    public UserAdminService(UserRepository users, RoleRepository roles, PasswordEncoder passwordEncoder) {
-        this.users = users; this.roles = roles; this.passwordEncoder = passwordEncoder;
+    public UserAdminService(UserRepository users, RoleRepository roles,
+            ClientRepository clients, PasswordEncoder passwordEncoder) {
+        this.users = users;
+        this.roles = roles;
+        this.clients = clients;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional(readOnly = true)
@@ -41,9 +48,21 @@ public class UserAdminService {
         Set<String> codes = request.roleCodes().stream()
             .map(code -> code.trim().toUpperCase(Locale.ROOT)).collect(Collectors.toSet());
 
-        if (codes.contains("SYSTEM_ADMINISTRATOR") &&
-                !actor.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_SYSTEM_ADMINISTRATOR"))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only a system administrator can assign the administrator role.");
+        boolean systemAdmin = actor.getAuthorities().stream()
+            .anyMatch(a -> a.getAuthority().equals("ROLE_SYSTEM_ADMINISTRATOR"));
+        if (codes.contains("SYSTEM_ADMINISTRATOR") && !systemAdmin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Only a system administrator can assign the administrator role.");
+        }
+
+        boolean clientRepresentative = codes.contains("CLIENT_REPRESENTATIVE");
+        if (clientRepresentative && request.clientId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "A client representative must be assigned to a client.");
+        }
+        if (!clientRepresentative && request.clientId() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Only client representatives can be assigned to a client account.");
         }
 
         var assignedRoles = roles.findAllByCodeIn(codes);
@@ -51,8 +70,16 @@ public class UserAdminService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more role codes are invalid.");
         }
 
+        Client client = null;
+        if (request.clientId() != null) {
+            client = clients.findByIdAndActiveTrue(request.clientId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "The selected client does not exist or is inactive."));
+        }
+
         User user = new User(request.fullName().trim(), email, passwordEncoder.encode(request.password()));
         assignedRoles.forEach(user::addRole);
+        if (client != null) user.assignClient(client);
         return UserSummary.from(users.save(user));
     }
 

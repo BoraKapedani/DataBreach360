@@ -16,6 +16,10 @@ public class User {
     @Column(nullable = false) private boolean enabled = true;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "client_id")
+    private Client client;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "User_Roles",
         joinColumns = @JoinColumn(name = "user_id"),
@@ -33,7 +37,9 @@ public class User {
     public String getPasswordHash() { return passwordHash; }
     public boolean isEnabled() { return enabled; }
     public Instant getCreatedAt() { return createdAt; }
+    public Client getClient() { return client; }
     public Set<Role> getRoles() { return roles; }
     public void addRole(Role role) { roles.add(role); }
+    public void assignClient(Client client) { this.client = client; }
     public void disable() { enabled = false; }
 }

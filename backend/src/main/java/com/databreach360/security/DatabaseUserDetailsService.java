@@ -28,11 +28,12 @@ public class DatabaseUserDetailsService implements UserDetailsService {
                 authorities.add(new SimpleGrantedAuthority(permission.getCode())));
         });
 
+        boolean clientActive = user.getClient() == null || user.getClient().isActive();
         return org.springframework.security.core.userdetails.User
             .withUsername(user.getEmail())
             .password(user.getPasswordHash())
             .authorities(authorities)
-            .disabled(!user.isEnabled())
+            .disabled(!user.isEnabled() || !clientActive)
             .build();
     }
 }
