@@ -23,6 +23,8 @@ public class CurrentUserAuthoritiesConverter implements Converter<Jwt, Collectio
         if (!currentUser.isEnabled()) {
             throw new JwtException("The account is disabled.");
         }
-        return currentUser.getAuthorities();
+        return currentUser.getAuthorities().stream()
+            .map(authority -> (GrantedAuthority) authority)
+            .toList();
     }
 }
