@@ -80,4 +80,35 @@ class UserSessionServiceTest {
         assertTrue(response.get(0).current());
         assertTrue(response.get(0).active());
     }
+
+    @Test
+    void logoutRevokesOnlyTheMatchingUsersSessionAndIsIdempotent() {
+        Instant now = Instant.now();
+        UserSession owned = new UserSession(7L, "logout-token", now.minusSeconds(5),
+            now.plusSeconds(300), null, null);
+        when(repository.findByTokenId("logout-token")).thenReturn(Optional.of(owned));
+
+        service.revokeCurrent("logout-token", 8L);
+        assertNull(owned.getRevokedAt());
+
+        service.revokeCurrent("logout-token", 7L);
+        Instant firstRevocation = owned.getRevokedAt();
+        assertNotNull(firstRevocation);
+
+        service.revokeCurrent("logout-token", 7L);
+        assertEquals(firstRevocation, owned.getRevokedAt());
+    }
+
+    @Test
+    void doesNotAllowARevokedSessionToBecomeActiveAgain() {
+        Instant now = Instant.now();
+        UserSession session = new UserSession(7L, "already-revoked", now.minusSeconds(60),
+            now.plusSeconds(300), null, null);
+        Instant revokedAt = now.minusSeconds(10);
+        session.revoke(revokedAt);
+        session.revoke(now);
+        assertEquals(revokedAt, session.getRevokedAt());
+        assertFalse(session.isActiveAt(now));
+    }
+
 }
