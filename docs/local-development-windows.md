@@ -1,99 +1,112 @@
 # Local development on Windows
 
-This guide starts the API against a **dedicated, disposable SQL Server development database**. Do not point the application at a production database or an existing database containing data you need to preserve.
+This guide configures the API for a **dedicated development database**. The current project setup uses the SQL Server database named `DataBreach360` and Windows integrated authentication. Do not point the application at a production database or a database containing data that must be preserved.
 
 ## 1. Prerequisites
 
-- Java 21 (verify with `java -version`)
-- Maven 3.9+ (verify with `mvn -version`)
-- SQL Server with TCP/IP enabled and a known TCP port
-- A SQL Server login with permission to create and alter tables in the dedicated development database
+- Java 21 (`java -version`)
+- Maven 3.9+ (`mvn -version`)
+- SQL Server with TCP/IP enabled
+- SSMS access to the dedicated `DataBreach360` database
+- The Microsoft SQL Server JDBC driver, supplied through Maven
 
-The project does not currently include a SQL Server container or an automatic database provisioning script. Create an empty database yourself in SSMS, for example `DataBreach360_Dev`.
+## 2. Confirm the SQL Server TCP port
 
-## 2. Confirm the database target
+In **SSMS → New Query** (not CMD), run:
 
-In SSMS, verify the server/instance, TCP port, authentication mode, and database name. The JDBC URL below is only an example for a local SQL Server listening on port 1433:
+```sql
+SELECT
+    DB_NAME() AS database_name,
+    net_transport,
+    local_net_address,
+    local_tcp_port,
+    auth_scheme
+FROM sys.dm_exec_connections
+WHERE session_id = @@SPID;
+```
+
+Confirm that the database is `DataBreach360` and note the TCP address and port. The port can change after a SQL Server restart, so recheck it if the connection later stops working.
+
+## 3. Configure the Windows JDBC authentication DLL
+
+The project uses Microsoft JDBC driver version 12.10.2. For a 64-bit Java runtime, download the matching Microsoft authentication package:
+
+[Microsoft JDBC 12.10.2 authentication package](https://github.com/microsoft/mssql-jdbc/releases/download/v12.10.2/mssql-jdbc_auth.zip)
+
+Extract `mssql-jdbc_auth-12.10.2.x64.dll` into:
 
 ```text
-jdbc:sqlserver://localhost:1433;databaseName=DataBreach360_Dev;encrypt=true;trustServerCertificate=true
+backend\tools\sqljdbc-auth\
 ```
 
-Replace the host, port, and database name with the values for your local SQL Server. Do not use this example unchanged unless it matches your SQL Server configuration.
+This is a local dependency and is intentionally excluded from Git. Do not commit the DLL.
 
-## 3. Configure environment variables in CMD
-
-Open **Command Prompt (cmd.exe)** in the repository's `backend` directory. Set values in that same terminal session:
+In the same CMD window opened in the `backend` directory, add the folder to PATH:
 
 ```bat
-set DB_URL=jdbc:sqlserver://localhost:1433;databaseName=DataBreach360_Dev;encrypt=true;trustServerCertificate=true
-set DB_USERNAME=YOUR_LOCAL_SQL_LOGIN
-set DB_PASSWORD=YOUR_LOCAL_SQL_PASSWORD
-set JWT_SECRET=PASTE_A_FRESH_BASE64_SECRET_HERE
-set JWT_EXPIRATION_MINUTES=15
-set CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174
-set BOOTSTRAP_ADMIN_ENABLED=true
-set BOOTSTRAP_ADMIN_FULL_NAME=Local System Administrator
-set BOOTSTRAP_ADMIN_EMAIL=admin-local@example.test
-set BOOTSTRAP_ADMIN_PASSWORD=REPLACE_WITH_A_UNIQUE_PASSWORD_AT_LEAST_14_CHARACTERS
+set "PATH=%CD%\tools\sqljdbc-auth;%PATH%"
 ```
 
-Generate a fresh JWT secret using OpenSSL:
+The DLL architecture must match the Java runtime architecture. Check with:
 
 ```bat
-openssl rand -base64 32
+java -XshowSettings:properties -version 2>&1 | findstr "os.arch"
 ```
 
-Copy its output into `JWT_SECRET`. Do not reuse a sample secret or commit any of these values. Use a unique local-only bootstrap password and never publish it.
+## 4. Set environment variables in CMD
 
-If SQL Server uses Windows integrated authentication instead of SQL authentication, the connection URL and JDBC driver configuration need to be set up for that mode; the example above assumes SQL authentication.
+Run these commands in **Command Prompt (cmd.exe)** from the `backend` directory. Replace the sample host and port with the values confirmed in SSMS.
 
-## 4. Start the backend
+```bat
+set "DB_URL=jdbc:sqlserver://192.168.56.1:63738;databaseName=DataBreach360;encrypt=true;trustServerCertificate=true;integratedSecurity=true"
+set "JWT_EXPIRATION_MINUTES=15"
+set "CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174"
+set "BOOTSTRAP_ADMIN_ENABLED=false"
+```
 
-Still in the `backend` directory:
+The URL above reflects one local development configuration; it is not a universal SQL Server address. Update its host and port if SSMS reports different values.
+
+Because this setup uses Windows integrated authentication, `DB_USERNAME` and `DB_PASSWORD` are not required. The Windows account running the backend must have the necessary database permissions.
+
+Generate a fresh JWT secret using Windows PowerShell 5.1 from CMD:
+
+```bat
+for /f "delims=" %i in ('powershell -NoProfile -Command "$rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider; $bytes = New-Object byte[] 32; $rng.GetBytes($bytes); [Convert]::ToBase64String($bytes); $rng.Dispose()"') do set "JWT_SECRET=%i"
+```
+
+Check only whether it is set; do not print or share its value:
+
+```bat
+if defined JWT_SECRET (echo JWT_SECRET: SET) else (echo JWT_SECRET: MISSING)
+```
+
+These variables exist only in the current CMD session. If you open a new terminal, configure them again. Never commit secrets or paste them into issue trackers or chat.
+
+## 5. Start the backend
+
+Only after confirming the database URL, JWT secret, and native DLL:
 
 ```bat
 mvn clean spring-boot:run
 ```
 
-On first startup against the empty development database, Flyway applies the migrations. Hibernate then validates the mapped schema. If startup fails, stop and inspect the first Flyway or Hibernate error; do not try to fix it by deleting tables or editing migration history manually.
+Flyway applies pending migrations on startup, then Hibernate validates the mapped schema. If startup fails, inspect the first Flyway or Hibernate error. Do not delete tables or edit Flyway schema history to bypass a migration failure.
 
-## 5. Verify the API
+## 6. Verify the API
 
-Open this URL:
+Open:
 
 ```text
 http://localhost:8080/api/v1/status
 ```
 
-Expected response:
+The status endpoint confirms that the web application responds. It does not by itself prove that authentication, database operations, permissions, evidence storage, or every workflow is working.
 
-```json
-{
-  "application": "DataBreach360",
-  "status": "running"
-}
-```
+## 7. Bootstrap administrator
 
-This status endpoint confirms that the web application responds; it does not by itself prove that login, permissions, evidence storage, or every database workflow is functioning.
+Bootstrap provisioning is disabled by default. Enable it only when intentionally creating the initial local administrator account, and provide a unique local-only password through environment variables. After the account is created, disable bootstrap and clear the bootstrap password variable. Keep all credentials private.
 
-## 6. Secure the bootstrap account
-
-After the first successful startup:
-
-1. Stop the backend with Ctrl+C.
-2. In the same CMD window, disable bootstrap:
-
-```bat
-set BOOTSTRAP_ADMIN_ENABLED=false
-set BOOTSTRAP_ADMIN_PASSWORD=
-```
-
-3. Start the backend again with `mvn spring-boot:run`.
-
-The bootstrap account is created only when its email does not already exist. Keep its credentials private.
-
-## 7. Run automated backend tests
+## 8. Run automated tests
 
 From the `backend` directory:
 
@@ -101,20 +114,20 @@ From the `backend` directory:
 mvn --batch-mode test
 ```
 
-The GitHub Actions workflow also checks frontend JavaScript syntax and runs the Maven test suite on pushes to `rebuild/**`.
+The GitHub Actions workflow checks frontend JavaScript syntax and runs the Maven test suite. Unit tests do not replace integration testing against SQL Server.
 
-## 8. Important database migration warning
+## 9. Database migration safety
 
-Flyway migrations V1–V9 are versioned schema changes. V1 creates the foundational tables; later migrations add tenancy, history, evidence custody, incident tasks, and additional constraints.
+Flyway migrations are versioned under `backend/src/main/resources/db/migration/`.
 
-- Use an empty, dedicated development database for the first run.
-- Back up any database before considering migration.
-- Never delete or edit Flyway's schema history table to bypass a migration error.
-- Do not run these migrations against an existing database until its schema and data have been reviewed and a tested backup/restore path exists.
-- Migration V9 intentionally stops if it finds incident/evidence/audit records referencing nonexistent users. Resolve such data inconsistencies deliberately before applying it; do not delete records merely to make migration pass.
+- Use the dedicated development database.
+- Back up any database before applying migrations.
+- Never delete or edit Flyway's schema history to bypass an error.
+- Migration V9 intentionally stops if incident, evidence, or audit records reference nonexistent users. Investigate and resolve data inconsistencies deliberately; do not delete records merely to make the migration pass.
+- The repository does not currently provide an automated SQL Server container or database provisioning script.
 
 ## Current limitations
 
-- The frontend is a static dashboard and requires the backend to be running for authenticated workflows.
-- Evidence files are stored outside the database. Configure a private storage location with suitable filesystem permissions before using real evidence.
-- Production deployment still requires a managed secrets store, HTTPS, backups, monitoring, rate limiting, and a reviewed evidence-retention policy.
+- The frontend is a dashboard shell and requires the backend for authenticated workflows.
+- Evidence files must be stored outside the database in a private location with suitable filesystem permissions.
+- Production deployment still requires HTTPS, managed secrets, backups, monitoring, rate limiting, and a reviewed evidence-retention policy.
