@@ -4,11 +4,21 @@
 .idea/
 .vscode/
 *.iml
+
+# Local application configuration and secrets
 **/application-local.properties
 .env
 .env.*
 !.env.example
+
+# Logs and operating-system files
 *.log
 .DS_Store
 Thumbs.db
+
+# Local native SQL Server JDBC authentication libraries
 backend/native/*.dll
+backend/tools/sqljdbc-auth/*.dll
+
+# Local evidence and runtime storage (never commit real evidence)
+backend/storage/
